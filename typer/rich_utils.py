@@ -142,7 +142,19 @@ def _has_ansi_character(text: str) -> bool:
     return ANSI_PREFIX in text
 
 
-def _get_rich_console(stderr: bool = False) -> Console:
+def _get_help_width(ctx: _click.Context | None) -> int | None:
+    """Resolve the width to render help and errors at.
+
+    An explicit `terminal_width`, set through `context_settings` or passed to
+    `CliRunner.invoke()`, wins over the `TERMINAL_WIDTH` environment variable,
+    matching how the non-Rich formatter resolves its own width.
+    """
+    if ctx is None or ctx.terminal_width is None:
+        return MAX_WIDTH
+    return ctx.terminal_width
+
+
+def _get_rich_console(stderr: bool = False, width: int | None = None) -> Console:
     return Console(
         theme=Theme(
             {
@@ -158,7 +170,7 @@ def _get_rich_console(stderr: bool = False) -> Console:
         highlighter=highlighter,
         color_system=COLOR_SYSTEM,
         force_terminal=FORCE_TERMINAL,
-        width=MAX_WIDTH,
+        width=width if width is not None else MAX_WIDTH,
         stderr=stderr,
     )
 
@@ -566,7 +578,7 @@ def rich_format_help(
     Replacement for the click function format_help().
     Takes a command or group and builds the help text output.
     """
-    console = _get_rich_console()
+    console = _get_rich_console(width=_get_help_width(ctx))
 
     # Print usage
     console.print(
@@ -704,8 +716,8 @@ def rich_format_error(self: _click.ClickException) -> None:
     if self.__class__.__name__ == "NoArgsIsHelpError":
         return
 
-    console = _get_rich_console(stderr=True)
     ctx: _click.Context | None = getattr(self, "ctx", None)
+    console = _get_rich_console(stderr=True, width=_get_help_width(ctx))
     if ctx is not None:
         console.print(highlighter(ctx.get_usage()), style=STYLE_USAGE_COMMAND)
 

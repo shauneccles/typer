@@ -172,3 +172,60 @@ def test_typer_run_usage() -> None:
     usage_line = result.output.splitlines()[0]
     assert usage_line.startswith("Usage: typer [PATH_OR_MODULE] run [OPTIONS] {name}")
     assert "Try 'typer [PATH_OR_MODULE] run --help' for help." in result.output
+
+
+def test_rich_help_honours_terminal_width() -> None:
+    app = typer.Typer()
+
+    @app.command()
+    def cmd(
+        name: str = typer.Option(
+            "World",
+            help=(
+                "A help description long enough that it has to wrap when the "
+                "terminal is narrow, and fits on one line when it is wide."
+            ),
+        ),
+    ) -> None:
+        pass  # pragma: no cover
+
+    result = runner.invoke(app, ["cmd", "--help"], terminal_width=60)
+    assert result.exit_code == 0
+    assert max(len(line) for line in result.output.splitlines()) <= 60
+
+
+def test_rich_help_honours_context_settings_terminal_width() -> None:
+    app = typer.Typer(context_settings={"terminal_width": 60})
+
+    @app.command()
+    def cmd(
+        name: str = typer.Option(
+            "World",
+            help=(
+                "A help description long enough that it has to wrap when the "
+                "terminal is narrow, and fits on one line when it is wide."
+            ),
+        ),
+    ) -> None:
+        pass  # pragma: no cover
+
+    result = runner.invoke(app, ["cmd", "--help"])
+    assert result.exit_code == 0
+    assert max(len(line) for line in result.output.splitlines()) <= 60
+
+
+def test_rich_error_honours_terminal_width() -> None:
+    app = typer.Typer()
+
+    @app.command()
+    def cmd(
+        name: str = typer.Option(
+            ...,
+            help="A required option, so omitting it renders a Rich error panel.",
+        ),
+    ) -> None:
+        pass  # pragma: no cover
+
+    result = runner.invoke(app, ["cmd"], terminal_width=60)
+    assert result.exit_code != 0
+    assert max(len(line) for line in result.output.splitlines()) <= 60
